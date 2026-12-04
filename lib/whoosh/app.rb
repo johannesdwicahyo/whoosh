@@ -61,7 +61,7 @@ module Whoosh
       return openapi(request) if serve_openapi?(request)
 
       match = @router.match(request.request_method, request.path)
-      raise NotFound.new("No endpoint matches #{request.request_method} #{request.path}.") if match.nil?
+      raise NotFound.new("No endpoint matches #{request.request_method} #{request.path}.", message_key: "not_found.endpoint") if match.nil?
 
       if match.first == :method_not_allowed
         allow = (match.last + (match.last.include?("GET") ? ["HEAD"] : []) + ["OPTIONS"]).join(", ")
@@ -168,8 +168,8 @@ module Whoosh
       case exception.class.name
       when AR_NOT_FOUND then NotFound.new
       when AR_INVALID then ValidationError.new(record_errors(exception))
-      when AR_NOT_UNIQUE then Conflict.new("A record with these values already exists.")
-      when AR_STALE then Conflict.new("This record was changed by someone else. Reload and try again.")
+      when AR_NOT_UNIQUE then Conflict.new("A record with these values already exists.", message_key: "conflict.not_unique")
+      when AR_STALE then Conflict.new("This record was changed by someone else. Reload and try again.", message_key: "conflict.stale")
       else
         report(exception, request)
         if config.expose_errors
@@ -209,6 +209,7 @@ module Whoosh
     end
 
     def error_response(request, error)
+      error = translated(request, error) if config.translate
       if config.error_format == :problem
         body = error.to_problem.transform_keys(&:to_s).merge("request_id" => request.request_id)
         return json_response(error.status, body, error.headers.dup, PROBLEM_CONTENT_TYPE)
@@ -216,6 +217,23 @@ module Whoosh
 
       body = { "error" => error.to_h.transform_keys(&:to_s).merge("request_id" => request.request_id) }
       json_response(error.status, body, error.headers.dup)
+    end
+
+    # A copy of the error with Whoosh's own messages (not the app's) in the client's language.
+    def translated(request, error)
+      message = (error.default? && translate_message(request, error.message_key, {})) || error.message
+      details = error.details&.transform_values do |messages|
+        Array(messages).map { |m| (m.is_a?(Message) && m.key && translate_message(request, m.key, m.vars)) || m }
+      end
+      HTTPError.new(message, status: error.status, code: error.code, details: details, headers: error.headers, extra: error.extra)
+    end
+
+    def translate_message(request, key, vars)
+      text = config.translate.call(key, vars, request)
+      text if text.is_a?(String) && !text.empty?
+    rescue StandardError => e
+      config.logger&.error("whoosh: config.translate raised #{e.class}: #{e.message}")
+      nil
     end
 
     # ---- CORS, OpenAPI, headers -------------------------------------------

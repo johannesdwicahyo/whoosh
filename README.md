@@ -226,6 +226,25 @@ config.error_format = :problem
 
 `code`, `errors` and `request_id` are extension members, which the RFC allows. Success responses stay the same.
 
+### Messages in the client's language
+
+Whoosh's own messages are English. `config.translate` can replace them, per request, without touching the ones your
+app writes (`not_found!("Order closed")` stays as you wrote it):
+
+```ruby
+config.translate = lambda do |key, vars, request|
+  locale = request.header("accept-language").to_s.start_with?("en") ? :en : :id
+  I18n.t("whoosh.#{key}", **vars, locale:, default: nil)
+end
+```
+
+`key` is the error code for the whole response (`unauthorized`, `forbidden`, `not_found`, `validation_failed`,
+`rate_limited`, ...), a few more specific keys for Whoosh's own texts (`not_found.endpoint`, `conflict.stale`,
+`conflict.not_unique`, `bad_request.json_malformed`, ...), or `field.<rule>` for a field error with its values in
+`vars`: `field.required`, `field.null`, `field.min` (`min`), `field.max` (`max`), `field.min_length` and
+`field.max_length` (`count`), `field.enum` (`values`), `field.integer`, `field.number`, `field.date`, `field.email`,
+and so on. Return `nil` to keep the English. The `code` sent to the client never changes, so clients can rely on it.
+
 ## Testing
 
 Whoosh classes are Rack apps, so Rails request specs and `Rack::Test` work as they are:

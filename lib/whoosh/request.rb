@@ -66,7 +66,7 @@ module Whoosh
       @query ||= begin
         out = {}
         qs = @env["QUERY_STRING"].to_s
-        raise BadRequest.new("The query string is too long.") if qs.bytesize > 16_384
+        raise BadRequest.new("The query string is too long.", message_key: "bad_request.query_size") if qs.bytesize > 16_384
 
         URI.decode_www_form(qs).each do |key, value|
           if key.end_with?("[]")
@@ -75,11 +75,11 @@ module Whoosh
             out[key] = value
           end
         end
-        raise BadRequest.new("The query string has too many parameters.") if out.size > 200
+        raise BadRequest.new("The query string has too many parameters.", message_key: "bad_request.query_size") if out.size > 200
 
         out
       rescue ArgumentError
-        raise BadRequest.new("The query string is malformed.")
+        raise BadRequest.new("The query string is malformed.", message_key: "bad_request.query_malformed")
       end
     end
 
@@ -109,7 +109,7 @@ module Whoosh
         raise UnsupportedMediaType unless content_type.match?(JSON_TYPE)
 
         parsed = Whoosh::JSON.parse(body, max_depth: @config.max_json_depth)
-        raise BadRequest.new("The JSON body must be an object.") unless parsed.is_a?(Hash)
+        raise BadRequest.new("The JSON body must be an object.", message_key: "bad_request.json_object") unless parsed.is_a?(Hash)
 
         @json = Whoosh::JSON.check_size!(parsed, @config.max_json_keys)
       end

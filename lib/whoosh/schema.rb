@@ -125,13 +125,13 @@ module Whoosh
 
       def parse_object(input, path, errors)
         unless input.is_a?(Hash)
-          add_error(errors, path, "must be an object")
+          add_error(errors, path, Message.new("must be an object", "field.object"))
           return nil
         end
 
         if reject_unknown?
           (input.keys.map(&:to_s) - fields.keys.map(&:to_s)).each do |key|
-            add_error(errors, join(path, key), "is not allowed")
+            add_error(errors, join(path, key), Message.new("is not allowed", "field.not_allowed"))
           end
         end
 
@@ -142,7 +142,7 @@ module Whoosh
 
           unless present
             if field.default? then result[field.name] = field.default
-            elsif field.required? then add_error(errors, join(path, field.key), "is required")
+            elsif field.required? then add_error(errors, join(path, field.key), Message.new("is required", "field.required"))
             end
             next
           end
@@ -151,7 +151,7 @@ module Whoosh
             if field.nullable? || (!field.required? && raw.nil?)
               result[field.name] = nil if field.nullable?
             else
-              add_error(errors, join(path, field.key), field.required? ? "is required" : "can't be null")
+              add_error(errors, join(path, field.key), field.required? ? Message.new("is required", "field.required") : Message.new("can't be null", "field.null"))
             end
             next
           end
@@ -176,7 +176,7 @@ module Whoosh
           end
         check_constraints(field, value, path, errors)
       rescue Types::Invalid => e
-        add_error(errors, path, e.message)
+        add_error(errors, path, Message.new(e.message, e.key, **e.vars))
         INVALID
       end
 
@@ -189,13 +189,13 @@ module Whoosh
       def parse_array(field, raw, path, errors)
         raw = raw.values if raw.is_a?(Hash) && raw.keys.all? { |k| k.to_s.match?(/\A\d+\z/) } # form-style a[0]=..
         unless raw.is_a?(Array)
-          add_error(errors, path, "must be a list")
+          add_error(errors, path, Message.new("must be a list", "field.list"))
           return INVALID
         end
         max = field.options.fetch(:max_items, DEFAULT_MAX_ITEMS)
         min = field.options[:min_items]
-        add_error(errors, path, "must have at most #{max} items") if raw.size > max
-        add_error(errors, path, "must have at least #{min} items") if min && raw.size < min
+        add_error(errors, path, Message.new("must have at most #{max} items", "field.max_items", count: max)) if raw.size > max
+        add_error(errors, path, Message.new("must have at least #{min} items", "field.min_items", count: min)) if min && raw.size < min
         return INVALID if raw.size > max
 
         before = errors.size
@@ -208,7 +208,7 @@ module Whoosh
               value = Types.coerce(field.item_type.to_sym, item)
               check_constraints(field, value, item_path, errors, item: true)
             rescue Types::Invalid => e
-              add_error(errors, item_path, e.message)
+              add_error(errors, item_path, Message.new(e.message, e.key, **e.vars))
               nil
             end
           else
@@ -222,20 +222,20 @@ module Whoosh
         opts = field.options
         enum = opts[:enum]
         if enum && !enum.map(&:to_s).include?(value.to_s)
-          add_error(errors, path, "must be one of: #{enum.join(', ')}")
+          add_error(errors, path, Message.new("must be one of: #{enum.join(', ')}", "field.enum", values: enum.join(", ")))
           return INVALID
         end
 
         if value.is_a?(String)
           max = opts[:max_length] || Types::DEFAULT_MAX_STRING
-          add_error(errors, path, "must be at most #{max} characters") if value.length > max
-          add_error(errors, path, "must be at least #{opts[:min_length]} characters") if opts[:min_length] && value.length < opts[:min_length]
-          add_error(errors, path, "has an invalid format") if opts[:format] && !value.match?(opts[:format])
+          add_error(errors, path, Message.new("must be at most #{max} characters", "field.max_length", count: max)) if value.length > max
+          add_error(errors, path, Message.new("must be at least #{opts[:min_length]} characters", "field.min_length", count: opts[:min_length])) if opts[:min_length] && value.length < opts[:min_length]
+          add_error(errors, path, Message.new("has an invalid format", "field.format")) if opts[:format] && !value.match?(opts[:format])
         elsif value.is_a?(Numeric)
-          add_error(errors, path, "must be at least #{opts[:min]}") if opts[:min] && value < opts[:min]
-          add_error(errors, path, "must be at most #{opts[:max]}") if opts[:max] && value > opts[:max]
+          add_error(errors, path, Message.new("must be at least #{opts[:min]}", "field.min", min: opts[:min])) if opts[:min] && value < opts[:min]
+          add_error(errors, path, Message.new("must be at most #{opts[:max]}", "field.max", max: opts[:max])) if opts[:max] && value > opts[:max]
           if opts[:scale] && value.is_a?(BigDecimal) && value.round(opts[:scale]) != value
-            add_error(errors, path, "must have at most #{opts[:scale]} decimal places")
+            add_error(errors, path, Message.new("must have at most #{opts[:scale]} decimal places", "field.scale", count: opts[:scale]))
           end
         end
         _ = item

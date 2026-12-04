@@ -69,6 +69,11 @@ The catalog took one class and five schemas; orders and payments took one more c
 - [x] Test helpers for request specs (RSpec and Minitest): `api_sign_in`
 - [ ] A launch post built around the demo: delete `authorize`, the app refuses to boot (reviewed draft in `docs/launch-post.md`, not published)
 
+## 2.5.0: messages in the client's language
+
+- [x] Gymloka's member API (Indonesian first, English second) needs Whoosh's own messages in the member's language: its iOS and Android apps show the problem `detail` to the member as is. `config.translate` maps a key, its values and the request to a message; English stays the fallback
+- [ ] `gem push` 2.5.0
+
 ## Later, only when someone asks
 
 - Sliding-window rate limits

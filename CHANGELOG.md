@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `config.translate` puts Whoosh's own messages (the response `detail` or `message`, and field errors) in the client's language. It gets a key, its values and the request, and returns the text or `nil` for the English. Messages the app passes are left alone. Error codes are unchanged
+
 ## 2.4.0 (2026-11-27)
 
 - `extra:` on `conflict!`, `error!` and `Whoosh::HTTPError.new` sends more data with an error, such as the current record on a 409. It appears under `error.extra`, or as extension members in problem details

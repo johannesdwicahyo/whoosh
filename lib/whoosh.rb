@@ -9,6 +9,7 @@ require "digest"
 
 require "whoosh/version"
 require "whoosh/errors"
+require "whoosh/message"
 require "whoosh/configuration"
 require "whoosh/json"
 require "whoosh/types"
