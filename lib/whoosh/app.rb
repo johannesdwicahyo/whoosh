@@ -77,6 +77,7 @@ module Whoosh
     end
 
     def run(endpoint, request, path_params)
+      request.limits = endpoint.body_limits # before anything reads the body
       user = authenticate(request)
       request.user_id_for_limits = user_key(user)
       client = config.client_identifier.call(request).to_s

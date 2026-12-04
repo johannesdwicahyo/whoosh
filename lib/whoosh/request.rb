@@ -7,6 +7,8 @@ module Whoosh
 
     attr_reader :env
     attr_accessor :user_id_for_limits
+    # An endpoint's own body limits (`limits max_body_size: ...`); nil means the config's.
+    attr_writer :limits
 
     def initialize(env, config = Whoosh.config)
       @env = env
@@ -86,7 +88,7 @@ module Whoosh
     def raw_body
       return @raw_body if defined?(@raw_body)
 
-      max = @config.max_body_size
+      max = @limits&.[](:max_body_size) || @config.max_body_size
       length = @env["CONTENT_LENGTH"].to_s
       raise PayloadTooLarge if length.match?(/\A\d+\z/) && length.to_i > max
 
@@ -111,7 +113,7 @@ module Whoosh
         parsed = Whoosh::JSON.parse(body, max_depth: @config.max_json_depth)
         raise BadRequest.new("The JSON body must be an object.", message_key: "bad_request.json_object") unless parsed.is_a?(Hash)
 
-        @json = Whoosh::JSON.check_size!(parsed, @config.max_json_keys)
+        @json = Whoosh::JSON.check_size!(parsed, @limits&.[](:max_json_keys) || @config.max_json_keys)
       end
     end
 

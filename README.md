@@ -144,6 +144,7 @@ Store token digests, never raw tokens. `request.bearer_token` only accepts a wel
 | `paginate`, `paginate :cursor, by: :created_at, order: :desc`, `paginate :offset` | Adds `limit` plus `cursor` or `page`. Never runs `COUNT(*)`. |
 | `idempotent`, `idempotent required: true` | Replays repeated `Idempotency-Key` requests. The same key with a different body gets 422. |
 | `rate_limit 10, per: 60`, `rate_limit false` | Overrides the default limit. |
+| `limits max_body_size: 8 * 1024 * 1024, max_json_keys: 300_000` | Body limits for this endpoint only, such as one that takes a large sync push. A limit left out stays at the config's value. |
 | `handle { \|params\| ... }` | Returns the object(s) to serialize. Returning `nil` for a single record gives 404. |
 | `summary`, `description`, `tags`, `deprecated!` | OpenAPI docs. |
 
