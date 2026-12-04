@@ -139,6 +139,7 @@ Store token digests, never raw tokens. `request.bearer_token` only accepts a wel
 | `authorize { \|user, params\| ... }` | Falsey means 403. Runs after params are parsed. |
 | `params { required/optional ... }` or `params SomeSchema` | Accepted input. Path params are added as strings if you don't declare them. |
 | `returns Schema`, `returns Schema, many: true`, `returns nil` | Response shape. `nil` means 204. POST defaults to 201. |
+| `returns :file, content_type: "text/csv"` | A file: `handle` returns its body as a String, `attachment "name.csv"` names the download. Not with `paginate` or `idempotent`. |
 | `returns { field ... }` | Inline response schema. |
 | `paginate`, `paginate :cursor, by: :created_at, order: :desc`, `paginate :offset` | Adds `limit` plus `cursor` or `page`. Never runs `COUNT(*)`. |
 | `idempotent`, `idempotent required: true` | Replays repeated `Idempotency-Key` requests. The same key with a different body gets 422. |

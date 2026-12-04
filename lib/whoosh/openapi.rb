@@ -105,6 +105,9 @@ module Whoosh
       out = {}
       if endpoint.no_content?
         out[endpoint.status.to_s] = { "description" => "No content" }
+      elsif endpoint.file?
+        out[endpoint.status.to_s] = { "description" => "A file",
+                                      "content" => { endpoint.file_type => { "schema" => { "type" => "string", "format" => "binary" } } } }
       else
         data = ref(endpoint.returns_schema)
         data = { "type" => "array", "items" => data } if endpoint.many?

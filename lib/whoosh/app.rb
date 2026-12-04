@@ -143,6 +143,7 @@ module Whoosh
       status = context.status || endpoint.status
       headers = context.response_headers.dup
       return [status, headers, []] if endpoint.no_content?
+      return file_response(endpoint, status, headers, result) if endpoint.file?
 
       schema = endpoint.returns_schema
       payload =
@@ -279,6 +280,16 @@ module Whoosh
 
       @openapi_json ||= Whoosh::JSON.dump(OpenAPI.new(apis, server_url: request.script_name, error_format: config.error_format).document)
       [200, { "content-type" => JSON_CONTENT_TYPE, "cache-control" => "no-cache" }, [@openapi_json]]
+    end
+
+    # A file endpoint's body as the handler gave it, with its declared content type. nil is a 404, like a record.
+    def file_response(endpoint, status, headers, result)
+      raise NotFound if result.nil?
+      raise TypeError, "#{endpoint.id} returns a file: handle must return a String, got #{result.class}" unless result.is_a?(String)
+
+      headers["content-type"] = endpoint.file_type
+      headers["x-content-type-options"] = "nosniff"
+      [status, headers, [result]]
     end
 
     def json_response(status, payload, headers, content_type = JSON_CONTENT_TYPE)
