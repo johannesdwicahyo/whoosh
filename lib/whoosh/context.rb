@@ -34,6 +34,12 @@ module Whoosh
 
     def response_headers = @response_headers
 
+    # For a file endpoint: download it under this name. Quotes, slashes and control characters are dropped.
+    def attachment(filename)
+      safe = filename.to_s.gsub(/[^\w.\- ]/, "").strip
+      header "content-disposition", safe.empty? ? "attachment" : %(attachment; filename="#{safe}")
+    end
+
     # Stop with an error response. All of these render the standard envelope.
     def not_found!(message = nil) = raise(NotFound.new(message))
     def forbidden!(message = nil) = raise(Forbidden.new(message))

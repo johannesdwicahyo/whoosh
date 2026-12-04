@@ -30,7 +30,9 @@ module Whoosh
     def id = "#{verb} #{path}"
     def public? = @public
     def many? = @many || !@pagination.nil?
-    def no_content? = @returns_set && @returns_schema.nil?
+    def no_content? = @returns_set && @returns_schema.nil? && @file_type.nil?
+    def file? = !@file_type.nil?
+    attr_reader :file_type
     def path_params = path.scan(PATH_PARAM).flatten
 
     # ---- DSL (evaluated inside the endpoint block) -------------------------
@@ -67,11 +69,19 @@ module Whoosh
     #   returns OrderSchema, status: 202
     #   returns nil                 # 204 No Content
     #   returns { field :ok, :boolean }
-    def returns(schema = :__block, many: false, status: nil, &block)
+    #   returns :file, content_type: "text/csv"   # handle returns the body (a String); see `attachment`
+    def returns(schema = :__block, many: false, status: nil, content_type: nil, &block)
       @returns_set = true
       @many = many
       @status = status if status
-      if schema.nil?
+      if schema == :file
+        unless content_type.is_a?(String) && content_type.match?(%r{\A[\w.+-]+/[\w.+-]+(; *[\w-]+=[\w.-]+)*\z})
+          raise DefinitionError, "#{id}: returns :file needs a content_type such as \"text/csv\""
+        end
+
+        @file_type = content_type
+        @returns_schema = nil
+      elsif schema.nil?
         @returns_schema = nil
         @status = 204
       elsif schema == :__block
@@ -128,8 +138,9 @@ module Whoosh
       end
       problems << "doesn't declare its response (add `returns SomeSchema`, or `returns nil` for 204)" unless @returns_set
       if @pagination && @returns_schema.nil?
-        problems << "is paginated but returns nothing"
+        problems << (file? ? "is paginated but returns a file" : "is paginated but returns nothing")
       end
+      problems << "is idempotent but returns a file" if file? && @idempotency
       raise DefinitionError, "#{api.name || 'API'} #{id} #{problems.join('; ')}" if problems.any?
 
       add_path_params_to_schema
