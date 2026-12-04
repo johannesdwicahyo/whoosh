@@ -73,7 +73,8 @@ The catalog took one class and five schemas; orders and payments took one more c
 
 - [x] Gymloka's member API (Indonesian first, English second) needs Whoosh's own messages in the member's language: its iOS and Android apps show the problem `detail` to the member as is. `config.translate` maps a key, its values and the request to a message; English stays the fallback
 - [x] Gymloka's `GET /v1/me/export` sends the member's history as a CSV: `returns :file, content_type:`, with `attachment` for the file name
-- [ ] `gem push` 2.5.0
+- [x] Gymloka's `POST /v1/sync` takes up to 2,000 changed rows of each of 8 kinds, far over the 1,000-key and 1 MB limits. `limits` raises them on that endpoint only
+- [x] `gem push` 2.5.0
 
 ## Later, only when someone asks
 

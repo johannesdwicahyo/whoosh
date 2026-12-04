@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.5.0 (2026-12-04)
 
+- `limits max_body_size:, max_json_keys:` sets the body limits of one endpoint, so one that takes a large push does not need the limits raised for every endpoint
 - `returns :file, content_type: "text/csv"` for endpoints that answer with a file (an export, a receipt); `attachment "name.csv"` sets the download name. The content type is declared with the endpoint and checked at load, like every other response
 - `config.translate` puts Whoosh's own messages (the response `detail` or `message`, and field errors) in the client's language. It gets a key, its values and the request, and returns the text or `nil` for the English. Messages the app passes are left alone. Error codes are unchanged
 

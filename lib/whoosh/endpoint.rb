@@ -4,6 +4,7 @@ module Whoosh
   # every endpoint says who may call it, and what it returns.
   class Endpoint
     VERBS = %w[GET POST PUT PATCH DELETE].freeze
+    BODY_LIMITS = %i[max_body_size max_json_keys].freeze
     PATH_PARAM = /:([a-z_][a-z0-9_]*)/
 
     attr_reader :verb, :path, :api, :params_schema, :returns_schema, :pagination, :handler,
@@ -23,6 +24,7 @@ module Whoosh
       @pagination = nil
       @idempotency = nil
       @rate_limit = :default
+      @body_limits = nil
       @handler = nil
       @docs = {}
     end
@@ -32,7 +34,7 @@ module Whoosh
     def many? = @many || !@pagination.nil?
     def no_content? = @returns_set && @returns_schema.nil? && @file_type.nil?
     def file? = !@file_type.nil?
-    attr_reader :file_type
+    attr_reader :file_type, :body_limits
     def path_params = path.scan(PATH_PARAM).flatten
 
     # ---- DSL (evaluated inside the endpoint block) -------------------------
@@ -115,6 +117,20 @@ module Whoosh
     #   rate_limit false
     def rate_limit(limit, per: 60)
       @rate_limit = limit == false ? false : [Integer(limit), Integer(per)]
+    end
+
+    # Body limits for this endpoint only, for the one that takes a large push.
+    # A limit left out stays at the config's value.
+    #   limits max_body_size: 8 * 1024 * 1024, max_json_keys: 300_000
+    def limits(**limits)
+      unknown = limits.keys - BODY_LIMITS
+      if limits.empty? || unknown.any?
+        raise DefinitionError, "#{id}: limits takes #{BODY_LIMITS.join(' and ')}#{", not #{unknown.join(', ')}" if unknown.any?}"
+      end
+      bad = limits.reject { |_, value| value.is_a?(Integer) && value.positive? }.keys
+      raise DefinitionError, "#{id}: limits #{bad.join(', ')} must be a whole number above 0" if bad.any?
+
+      @body_limits = limits.freeze
     end
 
     def handle(&block)

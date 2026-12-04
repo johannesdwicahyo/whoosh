@@ -198,6 +198,62 @@ class AppTest < Minitest::Test
     assert_equal "payload_too_large", body.dig("error", "code")
   end
 
+  class SyncAPI < Whoosh::API
+    post "/sync" do
+      authorize { true }
+      limits max_body_size: 50_000, max_json_keys: 5_000
+      params { required :rows, :array, max_items: 5_000, of: :integer }
+      returns { field :count, :integer }
+      handle { |p| { count: p[:rows].size } }
+    end
+
+    post "/keys" do
+      authorize { true }
+      limits max_json_keys: 5_000
+      params { required :rows, :array, max_items: 5_000, of: :integer }
+      returns { field :count, :integer }
+      handle { |p| { count: p[:rows].size } }
+    end
+
+    post "/plain" do
+      authorize { true }
+      params { required :rows, :array, max_items: 5_000, of: :integer }
+      returns { field :count, :integer }
+      handle { |p| { count: p[:rows].size } }
+    end
+  end
+
+  def test_limits_apply_to_one_endpoint_only
+    Whoosh.config.max_body_size = 10_000
+    rows = { rows: (1..3_000).to_a } # about 15 KB, 3,000 items: over both global limits
+    status, _, body = request(SyncAPI, :post, "/sync", token: "admin-token", body: rows)
+    assert_equal [201, 3_000], [status, body.dig("data", "count")]
+
+    status, _, body = request(SyncAPI, :post, "/plain", token: "admin-token", body: rows)
+    assert_equal [413, "payload_too_large"], [status, body.dig("error", "code")]
+    # A limit left out stays at the config's value.
+    assert_equal 413, request(SyncAPI, :post, "/keys", token: "admin-token", body: rows).first
+
+    Whoosh.config.max_body_size = 1_048_576
+    assert_equal 201, request(SyncAPI, :post, "/keys", token: "admin-token", body: rows).first
+    status, _, body = request(SyncAPI, :post, "/plain", token: "admin-token", body: rows)
+    assert_equal 400, status
+    assert_match(/too many/, body.dig("error", "message"))
+
+    # The endpoint's own limits still hold, and only once the caller is signed in.
+    assert_equal 400, request(SyncAPI, :post, "/sync", token: "admin-token", body: { rows: (1..5_001).to_a }).first
+    assert_equal 413, request(SyncAPI, :post, "/sync", token: "admin-token", body: { rows: ["x" * 60_000] }).first
+    assert_equal 401, request(SyncAPI, :post, "/sync", body: rows).first
+  end
+
+  def test_limits_are_checked_when_the_api_loads
+    define = ->(**limits) { Class.new(Whoosh::API) { post("/x") { limits(**limits) } } }
+    assert_match(/not max_depth/, assert_raises(Whoosh::DefinitionError) { define.call(max_depth: 5) }.message)
+    assert_match(/whole number above 0/, assert_raises(Whoosh::DefinitionError) { define.call(max_json_keys: 0) }.message)
+    assert_raises(Whoosh::DefinitionError) { define.call(max_body_size: "8MB") }
+    assert_raises(Whoosh::DefinitionError) { define.call }
+  end
+
   def test_json_depth_limit
     deep = "#{'{"a":' * 30}1#{'}' * 30}"
     status, _, body = request(app, :post, "/v1/orders", token: "admin-token", body: deep)
