@@ -21,7 +21,10 @@ module Whoosh
 
     # extra: more data for the client, such as the current state of a record on a 409.
     # It is sent as given, so pass it through a schema yourself: extra: { order: OrderSchema.dump(order) }
-    def initialize(message = nil, status: 500, code: "internal_error", details: nil, headers: {}, extra: nil)
+    def initialize(message = nil, status: 500, code: "internal_error", details: nil, headers: {}, extra: nil,
+                   default_message: false, message_key: nil)
+      @default = message.nil? || default_message || !message_key.nil?
+      @message_key = message_key
       @status = status
       @code = code
       @details = details
@@ -31,6 +34,12 @@ module Whoosh
     end
 
     def default_message = "Something went wrong."
+
+    # True when the message is Whoosh's own English text, not one the app gave: config.translate may replace it.
+    def default? = @default
+
+    # What config.translate is asked for: a key of Whoosh's own text, else the error code.
+    def message_key = @message_key || code
 
     def to_h
       body = { code: code, message: message }
@@ -62,8 +71,9 @@ module Whoosh
     InternalError: [500, "internal_error", "Something went wrong."]
   }.each do |name, (status, code, message)|
     klass = Class.new(HTTPError) do
-      define_method(:initialize) do |msg = nil, details: nil, headers: {}, code: nil, extra: nil|
-        super(msg || message, status: status, code: code || self.class::CODE, details: details, headers: headers, extra: extra)
+      define_method(:initialize) do |msg = nil, details: nil, headers: {}, code: nil, extra: nil, message_key: nil|
+        super(msg || message, status: status, code: code || self.class::CODE, details: details, headers: headers, extra: extra,
+                              default_message: msg.nil?, message_key: message_key)
       end
     end
     klass.const_set(:STATUS, status)

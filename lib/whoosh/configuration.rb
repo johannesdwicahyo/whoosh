@@ -50,6 +50,13 @@ module Whoosh
     # Which address to key rate limits on: ->(request) { request.ip }.
     attr_accessor :client_identifier
 
+    # ->(key, vars, request) { String or nil }: puts the messages Whoosh writes itself in the client's language.
+    # key is an error code for a whole response ("unauthorized", "validation_failed", "not_found", ...) or
+    # "field.<rule>" for a field error ("field.required", "field.min" with vars { min: 1 }, ...). Return nil to keep
+    # the English. Messages the app passes (not_found!("Order closed")) are the app's own and are left alone.
+    # Rails: ->(key, vars, request) { I18n.t("whoosh.#{key}", **vars, locale: locale_for(request), default: nil) }
+    attr_accessor :translate
+
     # Shape of error responses. :envelope is { "error": { ... } };
     # :problem is RFC 9457 problem details, sent as application/problem+json.
     attr_reader :error_format

@@ -15,9 +15,9 @@ module Whoosh
     def parse(string, max_depth:)
       ::JSON.parse(string, max_nesting: max_depth, allow_nan: false)
     rescue ::JSON::NestingError
-      raise BadRequest.new("The JSON body is nested too deeply.")
+      raise BadRequest.new("The JSON body is nested too deeply.", message_key: "bad_request.json_depth")
     rescue ::JSON::ParserError
-      raise BadRequest.new("The JSON body is malformed.")
+      raise BadRequest.new("The JSON body is malformed.", message_key: "bad_request.json_malformed")
     end
 
     # Counts keys and array items so a small body can't expand into a huge
@@ -35,7 +35,7 @@ module Whoosh
           count += current.size
           stack.concat(current)
         end
-        raise BadRequest.new("The JSON body has too many keys or items.") if count > max_keys
+        raise BadRequest.new("The JSON body has too many keys or items.", message_key: "bad_request.json_size") if count > max_keys
       end
       value
     end
